@@ -1,0 +1,17 @@
+{
+  "name": "chatterapp",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "abhishek",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "mongoose": "^9.5.0",
+    "socket.io": "^4.8.3"
+  }
+}

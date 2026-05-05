@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Chatter App</title>
+
+		<link rel="stylesheet" href="style.css" />
+	</head>
+
+	<body>
+		<div id="onboarding">
+			<div class="onboarding-box">
+				<h2>Welcome</h2>
+				<form id="join-form">
+					<input
+						type="text"
+						id="username-input"
+						placeholder="Enter your name"
+						required
+					/>
+					<button type="submit">Join Chat</button>
+				</form>
+			</div>
+		</div>
+		<div id="main-container">
+			<!-- CHAT SECTION -->
+			<div id="chat-section">
+				<div id="top-bar">
+					<span id="welcome-text">Welcome 👋</span>
+					<span
+						id="typing-text"
+						style="margin-left: 10px; font-size: 12px"
+					></span>
+				</div>
+				<div id="chat-list"></div>
+
+				<div id="chat-form">
+					<form id="create-chat-form">
+						<input
+							type="text"
+							id="chat-input"
+							placeholder="Enter your message..."
+						/>
+						<button type="submit" id="send-btn">Send</button>
+					</form>
+				</div>
+			</div>
+
+			<!-- SIDEBAR -->
+			<div id="sidebar">
+				<h3>Connected Users (<span id="user-count">0</span>)</h3>
+				<div id="connected-users"></div>
+			</div>
+		</div>
+		<script src="http://localhost:3000/socket.io/socket.io.js"></script>
+		<script>
+			const socket = io.connect("http://localhost:3000");
+
+			const joinForm = document.getElementById("join-form");
+			const onboarding = document.getElementById("onboarding");
+
+			const welcomeText = document.getElementById("welcome-text");
+			const typingText = document.getElementById("typing-text");
+
+			const form = document.getElementById("create-chat-form");
+			const chatInput = document.getElementById("chat-input");
+			const chatList = document.getElementById("chat-list");
+
+			const userCount = document.getElementById("user-count");
+			const userCont = document.getElementById("connected-users");
+
+			function addSystemMessage(text) {
+				const div = document.createElement("div");
+				div.classList.add("message");
+				div.style.background = "transparent";
+				div.style.color = "#555";
+				div.innerText = text;
+
+				chatList.appendChild(div);
+			}
+
+			function renderMessage(newChat) {
+				const isOwn = newChat.username === username;
+
+				// main wrapper
+				const messageWrapper = document.createElement("div");
+				messageWrapper.classList.add("msg-wrapper", isOwn ? "own" : "other");
+
+				// avatar
+				const avatar = document.createElement("img");
+				avatar.classList.add("avatar");
+				avatar.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${newChat.username}`;
+
+				// bubble
+				const bubble = document.createElement("div");
+				bubble.classList.add("bubble");
+
+				// header (username + time)
+				const header = document.createElement("div");
+				header.classList.add("msg-header");
+
+				const name = document.createElement("span");
+				name.classList.add("msg-name");
+				name.innerText = newChat.username;
+
+				const time = document.createElement("span");
+				time.classList.add("msg-time");
+
+				const date = new Date(newChat.createdAt || Date.now());
+				time.innerText = date.toLocaleTimeString([], {
+					hour: "2-digit",
+					minute: "2-digit",
+				});
+
+				header.appendChild(name);
+				header.appendChild(time);
+
+				const text = document.createElement("div");
+				text.classList.add("msg-text");
+				text.innerText = newChat.text;
+
+				bubble.appendChild(header);
+				bubble.appendChild(text);
+
+				messageWrapper.appendChild(avatar);
+				messageWrapper.appendChild(bubble);
+
+				chatList.appendChild(messageWrapper);
+			}
+
+			let username = "";
+
+			joinForm.addEventListener("submit", (e) => {
+				e.preventDefault();
+
+				username = document.getElementById("username-input").value.trim();
+				if (!username) return;
+
+				socket.emit("join_username", username);
+
+				onboarding.style.display = "none";
+
+				welcomeText.innerText = `🟢 Welcome ${username}!`;
+			});
+
+			socket.on("user_joined", (name) => {
+				addSystemMessage(`${name} joined the chat`);
+			});
+
+			socket.on("user_left", (name) => {
+				addSystemMessage(`${name} left the chat`);
+			});
+
+			let typingTimeout;
+
+			chatInput.addEventListener("input", () => {
+				socket.emit("typing", username);
+
+				clearTimeout(typingTimeout);
+
+				typingTimeout = setTimeout(() => {
+					socket.emit("stop_typing");
+				}, 1000);
+			});
+
+			socket.on("user_typing", (name) => {
+				if (name !== username) {
+					typingText.innerText = `${name} is typing...`;
+				}
+			});
+
+			socket.on("user_stop_typing", () => {
+				typingText.innerText = "";
+			});
+
+			form.addEventListener("submit", function (e) {
+				e.preventDefault();
+
+				const chatData = chatInput.value;
+
+				if (!chatData) return;
+
+				socket.emit("send_chat", chatData);
+
+				chatInput.value = "";
+			});
+
+			socket.on("newchat", (newChat) => {
+				renderMessage(newChat);
+				chatList.scrollTop = chatList.scrollHeight;
+			});
+
+			socket.on("chat_history", (chats) => {
+				chatList.innerHTML = "";
+				chats.forEach(renderMessage);
+				chatList.scrollTop = chatList.scrollHeight;
+			});
+
+			socket.on("user_count", (users) => {
+				userCount.innerText = users.length;
+
+				userCont.innerHTML = "";
+
+				users.forEach((user) => {
+					const divEl = document.createElement("div");
+					divEl.classList.add("user");
+					divEl.innerText = "🟢 " + user.name;
+					userCont.appendChild(divEl);
+				});
+			});
+		</script>
+	</body>
+</html>
